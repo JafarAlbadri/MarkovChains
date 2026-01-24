@@ -5,6 +5,10 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
+import tkinter as tk
+from tkinter import scrolledtext
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
 class Analysis:
 
     def __init__(self):
@@ -72,9 +76,14 @@ class Analysis:
         plt.show()
 
     def plot_total_points(self, iterations):
+
         result_dataframe = self.FFA_data(iterations)
 
         points = {key: 0 for key in strategies.keys()}
+        matches_played = {key: 0 for key in strategies.keys()}
+        wins = {key: 0 for key in strategies.keys()}
+        draws = {key: 0 for key in strategies.keys()}
+        losses = {key: 0 for key in strategies.keys()}
 
         for _, row in result_dataframe.iterrows():
             s1 = row["Strategy 1"]
@@ -82,22 +91,59 @@ class Analysis:
             w1 = row["Strategy 1 win rate"]
             w2 = row["Strategy 2 win rate"]
 
-            if w1 > w2 and w2 != w1:
+            matches_played[s1] += 1
+            matches_played[s2] += 1
+
+            if w1 > w2:
                 points[s1] += 3
-            if w2 > w1 and w2 != w1:
+                wins[s1] += 1
+                losses[s2] += 1
+            elif w2 > w1:
                 points[s2] += 3
-            if w1 == w2:
+                wins[s2] += 1
+                losses[s1] += 1
+            else:
                 points[s1] += 1
                 points[s2] += 1
+                draws[s1] += 1
+                draws[s2] += 1
+
+        window = tk.Tk()
+        window.title("Results")
+        window.geometry("1400x900")
+
 
         wins_df = pd.DataFrame(list(points.items()), columns=["Strategy", "Total Points"])
 
-        plt.bar(wins_df["Strategy"], wins_df["Total Points"])
-        plt.ylabel("Total Points")
-        plt.xticks(rotation=45, ha="right")
-        plt.title("Total points per Strategy")
-        plt.tight_layout()
-        plt.show()
+        fig, ax = plt.subplots(figsize=(8, 6))
+        ax.bar(wins_df["Strategy"], wins_df["Total Points"])
+        ax.set_ylabel("Total Points")
+        ax.set_xticks(range(len(wins_df["Strategy"])))
+        ax.set_xticklabels(wins_df["Strategy"], rotation=45, ha="right")
+        ax.set_title("Total Points per Strategy")
 
+        canvas = FigureCanvasTkAgg(fig, master=window)
+        canvas.draw()
+        canvas.get_tk_widget().pack(side="left", fill="both", expand=True)
 
+        info_text = "Match Summary (Win=3, Draw=1, Loss=0)\n\n"
 
+        for strat in strategies.keys():
+            info_text += (
+                f"{strat}:\n"
+                f"  Matches: {matches_played[strat]}\n"
+                f"  Wins: {wins[strat]}\n"
+                f"  Draws: {draws[strat]}\n"
+                f"  Losses: {losses[strat]}\n"
+                f"  Total Points: {points[strat]}\n\n"
+            )
+
+        text_area = scrolledtext.ScrolledText(
+            window,
+            width=50,
+            font=("Consolas", 12),
+            wrap="word"
+        )
+        text_area.pack(side="right", fill="y")
+        text_area.insert(tk.END, info_text)
+        text_area.configure(state="disabled")
